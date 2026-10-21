@@ -263,6 +263,60 @@ fuzzing des lecteurs) et `tests/test_cli.py` (ligne de commande, si Python est
 installé). Outils : `build\Release\abc_dump.exe [--verify] fichier.abc`, et
 les scripts Blender de `tests/`.
 
+### Compiler et lancer (Linux)
+
+**Version précompilée** : `InstantMeshes_<version>_Linux64.tar.gz` dans les
+[releases](https://github.com/MattRM2/instant-meshes/releases). Il faut un Linux
+64 bits avec glibc 2.35 ou plus récent (Rocky / RHEL / Alma 9, Ubuntu 22.04+,
+Debian 12+, Fedora 36+), OpenGL 3.3 et un affichage X11 (XWayland sous Wayland ;
+WSL2 avec WSLg sous Windows). Testé sur Rocky Linux 9 et Ubuntu 22.04.
+
+La fenêtre de choix de fichier passe par le programme **`zenity`**, à installer.
+Les autres bibliothèques sont présentes sur la plupart des bureaux :
+
+```bash
+# Rocky / RHEL / Alma 9
+sudo dnf install zenity mesa-libGL libX11 libXrandr libXinerama libXcursor libXi libXxf86vm
+# Ubuntu / Debian
+sudo apt install zenity libgl1 libx11-6 libxrandr2 libxinerama1 libxcursor1 libxi6 libxxf86vm1
+```
+
+```bash
+tar xzf InstantMeshes_2.5.0_Linux64.tar.gz
+cd InstantMeshes_2.5.0_Linux64
+./InstantMeshes                                    # l'interface
+./InstantMeshes scene.abc -o scene_retopo.abc -f 75%
+LIBGL_ALWAYS_SOFTWARE=1 ./InstantMeshes            # si la fenêtre ne s'ouvre pas (OpenGL)
+```
+
+**Compiler** : GCC 11 ou plus récent (GCC 14 de `gcc-toolset-14` compris) et
+**CMake 3.x** (CMake 4 est incompatible avec le GLFW embarqué, comme sous
+Windows). Dépendances de compilation :
+
+```bash
+# Rocky / RHEL / Alma 9
+sudo dnf install gcc-c++ make cmake git rsync python3 \
+    libX11-devel libXrandr-devel libXinerama-devel libXcursor-devel libXi-devel mesa-libGL-devel zenity
+# Ubuntu / Debian
+sudo apt install build-essential cmake git python3 \
+    libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev zenity
+```
+
+```bash
+git clone --recursive https://github.com/MattRM2/instant-meshes
+cd instant-meshes
+./build_linux.sh            # compile dans build-linux/, puis lance les tests
+./build_linux.sh package    # + dist/InstantMeshes_<version>_Linux64.tar.gz
+./build-linux/InstantMeshes
+```
+
+Le script n'affiche que les erreurs : des milliers d'avertissements viennent
+des bibliothèques embarquées (Eigen) et restent dans `build-linux/build.log`.
+Sous WSL, compiler dans le dossier personnel Linux (`~/`) plutôt que dans
+`/mnt/c` ou `/mnt/e`, bien plus lents. Différences avec Windows : réglages et
+fichiers récents dans `~/.instantmeshes_*`, et l'association des `.imd`
+(`--register-imd`) est réservée à Windows.
+
 ##### In commercial software
 
 Since version 10.2, Modo uses the Instant Meshes algorithm to implement its

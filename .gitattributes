@@ -6,3 +6,4 @@
 ext/xatlas/** -text
 *.usdc binary
 *.usdz binary
+*.sh text eol=lf

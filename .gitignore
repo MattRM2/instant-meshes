@@ -22,3 +22,5 @@ datasets
 *.sdf
 *.sln
 __pycache__/
+build-linux
+dist

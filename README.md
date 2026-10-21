@@ -1,10 +1,32 @@
-# Instant Meshes
-[![Build Status](https://travis-ci.org/wjakob/instant-meshes.svg?branch=master)](https://travis-ci.org/wjakob/instant-meshes)
-[![Build status](https://ci.appveyor.com/api/projects/status/dm4kqxhin5uxiey0/branch/master?svg=true)](https://ci.appveyor.com/project/wjakob/instant-meshes/branch/master)
+# Instant Meshes (MattRM2 fork)
 
-<img width="170" height="166" src="https://github.com/wjakob/instant-meshes/raw/master/resources/icon.png">
+<img width="170" height="166" src="resources/icon.png">
 
-This repository contains the interactive meshing software developed as part of the publication
+Fork of [wjakob/instant-meshes](https://github.com/wjakob/instant-meshes) for VFX
+pipelines: the Instant Meshes quad remesher, with native Alembic and USD reading
+and writing, per-mesh remeshing (command line and Outliner), percentage targets,
+UVs, USD proxies and a dark "Matt Dark" interface. Windows and Linux.
+
+![Instant Meshes 2.5: the Matt Dark interface and the Outliner](docs/cover.png)
+
+## Download
+
+Releases are on the [releases page](https://github.com/MattRM2/instant-meshes/releases):
+
+| System | File | Run |
+|---|---|---|
+| Windows 10 / 11 (64-bit) | `InstantMeshes_<version>_Win64.zip` | unzip anywhere, run `InstantMeshes.exe` |
+| Linux x86_64 (glibc 2.35+) | `InstantMeshes_<version>_Linux64.tar.gz` | `tar xzf`, then `./InstantMeshes` (install `zenity`, see below) |
+
+Each archive holds the executable, the PDF documentation and the licenses. Nothing
+to install on Windows. **There is no macOS build**: the code inherited from the
+original project still has its macOS configuration, but I have neither compiled nor
+tested it.
+
+## Based on
+
+This repository is based on the interactive meshing software developed for the
+publication
 
 > **Instant Field-Aligned Meshes**<br/>
 > Wenzel Jakob, Marco Tarini, Daniele Panozzo, Olga Sorkine-Hornung<br/>
@@ -13,266 +35,265 @@ This repository contains the interactive meshing software developed as part of t
 > [Video](https://www.youtube.com/watch?v=U6wtw6W4x3I),
 > [Project page](http://igl.ethz.ch/projects/instant-meshes/)
 
+## What this fork does: native Alembic (.abc) and USD
 
-## Ce fork : support natif d'Alembic (.abc) et d'USD
+This fork reads and writes Alembic files with **no dependency at all** (no Alembic
+library, no Imath): the Ogawa format, polygon meshes, transforms, instances and the
+hash chain (MurmurHash3 / SpookyHash) are implemented in `src/ogawa.*` and
+`src/abc*.cpp`. Polygon geometry only, no animation (an animated file is read at its
+first frame).
 
-Fork de [wjakob/instant-meshes](https://github.com/wjakob/instant-meshes) qui
-ajoute la lecture et l'écriture des fichiers Alembic **sans aucune
-dépendance** (pas de bibliothèque Alembic, pas d'Imath) : le format Ogawa, les
-maillages polygonaux, les transformations, les instances et la chaîne
-d'empreintes (MurmurHash3 / SpookyHash) sont implémentés dans `src/ogawa.*`,
-`src/abc*.cpp`. Géométrie polygonale uniquement, pas d'animation (un fichier
-animé est lu à sa première image).
+USD (`.usd`, `.usda`, `.usdc`, `.usdz`) is read and written the same way, **without
+the USD library** (`src/usd*.cpp`): text, Crate binary (versions 0.2 to 0.13,
+compressed or not) and usdz packages, checked value by value against Pixar's
+library. On the 2,440 test files of OpenUSD itself (every corner of the format,
+Crate 0.0.1 to 0.11): 2,214 layers read as Pixar reads them, 1,731 of its 1,740
+composed meshes identical, and no file crashes or hangs the reader
+(`tests/check_openusd_corpus.py`).
 
-USD (`.usd`, `.usda`, `.usdc`, `.usdz`) est lu et écrit de la même façon, **sans la
-bibliothèque USD** (`src/usd*.cpp`) : texte, binaire Crate (versions 0.2 à
-0.13, compressé ou non) et paquet usdz, vérifiés valeur par valeur contre la
-bibliothèque de Pixar. Sur les 2 440 fichiers de test d'OpenUSD lui-même
-(tous les recoins du format, Crate 0.0.1 à 0.11) : 2 214 calques lus comme
-Pixar les lit, 1 731 de ses 1 740 maillages composés à l'identique, et aucun
-fichier ne fait planter ni bloquer le lecteur (`tests/check_openusd_corpus.py`).
+### Using the interface
 
-### Ligne de commande
+Start the program with no argument. **File > Open** (or a file dropped on the
+window) opens a scene (`.abc`, `.obj`, `.usd*`), an `.imd` project or a mesh. The
+usual flow: choose the target (**Target**, in faces or as a % of the input
+polygons), solve the orientation field (first **Solve** button), then the position
+field (second **Solve**); **Export mesh** is then enabled. The interface elements
+show a tooltip after a second of hovering, and the **Advanced** panel shows details
+about the input mesh, the fields and the result. Navigation (orbit, pan, zoom) is
+chosen in File > Preferences (table below). The brush tools, the first button of
+each **Tool** row, edit the fields by hand.
+
+### Command line
 
 ```
 InstantMeshes.exe scene.abc -o scene_retopo.abc -f 75%
 ```
 
-| Option | Rôle |
+| Option | Effect |
 |---|---|
-| `-o fichier.abc` | Sortie Alembic (aussi `.obj` / `.ply` / `.usda` / `.usdc` / `.usdz`) ; peut être le fichier d'entrée (remplacement atomique) |
-| `-f 75%` | Objectif en pourcentage des polygones d'origine (tels qu'affichés dans Blender) ; `-f 5000` = nombre de faces |
-| `--list` | Liste les maillages d'un `.abc` (chemin, faces, sommets, animé / instancié) ou les objets d'un `.obj` ou d'un fichier USD |
-| `-m <nom>=<cible>` | Remaille séparément les maillages désignés et les réinjecte dans une copie du fichier (`.abc` ou `.obj`), ou dans un calque `.usda` / `.usdc` posé sur un fichier USD |
-| `--proxy` | USD : garde les maillages et ajoute leur copie remaillée comme **proxy** (purpose `proxy`, `proxyPrim` sur l'original passé en `render`, matériau de l'original, UV transférées par défaut) dans un calque de proxies `<sortie>_proxy.usda` / `.usdc`, **référencé par la scène** |
-| `--others <cible>` | Remaille aussi tous les autres maillages ; sans cette option ils sont recopiés intacts |
-| `--sort asc\|desc`, `--top <n>` | Avec `--list` : tri par nombre de faces croissant / décroissant, et seulement les n premiers (`--sort desc --top 10` = les 10 objets les plus lourds) |
-| `--dry-run` | Affiche le plan de `-m` / `--others` sans rien calculer ni écrire |
-| `--uv transfer` | Transfère toutes les cartes UV de l'original sur le maillage remaillé, îlot par îlot (aucune face étirée sur une couture), en fichier entier comme en mode par objet ; sortie `.obj`, `.abc` ou USD (`--uv none` par défaut) |
-| `--uv unwrap` | Nouvelles UV pour le maillage remaillé (xatlas, intégré) : îlots aplatis avec peu de déformation et rangés dans le carré [0, 1], polygones jamais coupés, aucun îlot en miroir ni recouvrement ; une carte `UVMap` |
-| `--keep-shape` | La forme d'abord : un résultat qui a perdu des parties fines (tubes, fils, panneaux) est refait plus dense, jusqu'à 5 essais ; en mode par maillage, un maillage qui a besoin de toutes ses faces est gardé tel quel. Plus lent, d'où l'option |
-| `--keep-border` | Replace le bord libre remaillé exactement sur le bord d'origine (coins et courbes compris) : des objets qui se touchent, comme des plaques de sol, restent jointifs après un remaillage séparé. Implique `-b` ; sortie `.obj`, `.abc` ou USD |
-| `--progress` | Affiche un bloc de progression bien visible (3 lignes) avant le premier maillage et après chaque maillage traité : pourcentage pondéré par les faces d'entrée, barre, maillages faits / total, temps écoulé et temps restant estimé |
-| `--skip-failed` | Un maillage impossible à remailler (ex. aucune face pour une cible trop petite) est recopié intact au lieu de tout arrêter ; la liste des maillages sautés est affichée à la fin |
+| `-o file.abc` | Alembic output (also `.obj` / `.ply` / `.usda` / `.usdc` / `.usdz`); can be the input file (atomic replacement) |
+| `-f 75%` | Target as a percentage of the original polygons (as shown in Blender); `-f 5000` = number of faces |
+| `--list` | Lists the meshes of an `.abc` (path, faces, vertices, animated / instanced) or the objects of an `.obj` or a USD file |
+| `-m <name>=<target>` | Remeshes the named meshes separately and puts them back into a copy of the file (`.abc` or `.obj`), or into a `.usda` / `.usdc` layer placed over a USD file |
+| `--proxy` | USD: keeps the meshes and adds their remeshed copy as a **proxy** (purpose `proxy`, `proxyPrim` on the original switched to `render`, the original's material, UVs transferred by default) in a proxy layer `<output>_proxy.usda` / `.usdc`, **referenced by the scene** |
+| `--others <target>` | Also remeshes all the other meshes; without this option they are copied unchanged |
+| `--sort asc\|desc`, `--top <n>` | With `--list`: sorts by face count, ascending / descending, and keeps only the first n (`--sort desc --top 10` = the 10 heaviest objects) |
+| `--dry-run` | Prints the plan of `-m` / `--others` without computing or writing anything |
+| `--uv transfer` | Transfers all the UV maps of the original onto the remeshed mesh, island by island (no face stretched over a seam), in whole-file mode as in per-mesh mode; `.obj`, `.abc` or USD output (`--uv none` by default) |
+| `--uv unwrap` | New UVs for the remeshed mesh (xatlas, built in): islands flattened with little distortion and packed in the [0, 1] square, polygons never cut, no mirrored or overlapping island; one `UVMap` map |
+| `--keep-shape` | Shape first: a result that lost thin parts (tubes, wires, panels) is redone denser, up to 5 tries; in per-mesh mode, a mesh that needs all its faces is kept as is. Slower, hence the option |
+| `--keep-border` | Puts the remeshed free border back exactly on the original border (corners and curves included): objects that touch, like floor tiles, stay joined after a separate remesh. Implies `-b`; `.obj`, `.abc` or USD output |
+| `--progress` | Prints a conspicuous progress block (3 lines) before the first mesh and after each processed mesh: percentage weighted by input faces, bar, meshes done / total, elapsed and estimated remaining time |
+| `--skip-failed` | A mesh that cannot be remeshed (e.g. no face for a target that is too small) is copied unchanged instead of stopping everything; the list of skipped meshes is printed at the end |
 
-Exemple, par objet :
+Example, per object:
 
 ```
 InstantMeshes.exe scene.abc -o scene_retopo.abc -m "MeshA=75%" -m "MeshB=85%" --others 25%
 ```
 
-- `<nom>` : nom d'objet (`MeshA`) ou chemin depuis la racine (`Props/MeshA`, le
-  `/` initial est facultatif). Jokers `*` et `?` (`"Mesh*=75%"`,
-  `"Props/*=60%"`) ; sensible à la casse. Un parent désigne chacun des
-  maillages en dessous.
-- Si plusieurs `-m` désignent le même maillage, **le dernier l'emporte** :
-  écrire le cas général d'abord, les exceptions ensuite.
-- `<cible>` : `75%` (des polygones de ce maillage) ou `5000` faces.
-- Tout est vérifié avant le premier calcul (règle sans correspondance, objet
-  animé ou instancié, sortie non `.abc`). Si un maillage échoue, rien n'est
-  écrit.
-- Mettre les jokers entre guillemets (sous Git Bash / Linux / macOS le shell
-  les développerait).
+- `<name>`: an object name (`MeshA`) or a path from the root (`Props/MeshA`, the
+  leading `/` is optional). Wildcards `*` and `?` (`"Mesh*=75%"`,
+  `"Props/*=60%"`); case sensitive. A parent designates every mesh below it.
+- If several `-m` designate the same mesh, **the last one wins**: write the general
+  case first, the exceptions after.
+- `<target>`: `75%` (of this mesh's polygons) or `5000` faces.
+- Everything is checked before the first computation (rule without a match,
+  animated or instanced object, output that is not `.abc`). If a mesh fails,
+  nothing is written.
+- Put the wildcards in quotes (under Git Bash or Linux, the shell would expand
+  them).
 
-Pour un maillage remaillé : nom, transformation du parent et propriétés
-utilisateur sont conservés ; UV, normales et attributs par sommet / face sont
-retirés (ils ne correspondent plus à la topologie) ; un matériau unique (face
-set) est reconstruit sur toutes les faces, plusieurs matériaux sont retirés.
-Le reste du fichier (autres objets, caméras, courbes, animations,
-métadonnées) est recopié bloc pour bloc.
+For a remeshed mesh: name, parent transform and user properties are kept; UVs,
+normals and per-vertex / per-face attributes are removed (they no longer match the
+topology); a single material (face set) is rebuilt on all the faces, several
+materials are removed. The rest of the file (other objects, cameras, curves,
+animations, metadata) is copied block by block.
 
-Scènes OBJ : même mode par objet (`-m`, `--others`, `--list`, `--dry-run`),
-sortie `.obj`. Les objets sont les blocs `o`, ou les groupes `g` sans `o`. Les
-objets non visés gardent leurs lignes telles quelles (positions, UV, normales,
-matériaux), seuls leurs indices de faces sont renumérotés ; un objet remaillé
-garde son matériau le plus utilisé (un OBJ ne peut pas laisser un objet sans
-matériau).
+OBJ scenes: the same per-object mode (`-m`, `--others`, `--list`, `--dry-run`),
+`.obj` output. Objects are the `o` blocks, or the `g` groups without `o`. Objects
+that are not targeted keep their lines as they are (positions, UVs, normals,
+materials), only their face indices are renumbered; a remeshed object keeps its
+most used material (an OBJ cannot leave an object without a material).
 
-Scènes USD : même mode par objet, mais la sortie est un **calque** (`.usda` ou `.usdc`)
-léger qui charge l'original en sous-calque (`subLayers`) et ne surcharge
-(`over`) que les maillages remaillés ; le fichier d'origine n'est jamais
-modifié. Ouvrir le calque dans Blender, Houdini, Maya ou usdview.
+USD scenes: the same per-object mode, but the output is a light **layer** (`.usda`
+or `.usdc`) that loads the original as a sublayer (`subLayers`) and only overrides
+(`over`) the remeshed meshes; the original file is never modified. Open the layer
+in Blender, Houdini, Maya or usdview.
 
 ```
 InstantMeshes.exe asset.usdc -o asset_retopo.usda -m "Hero*=50%" --uv transfer
 ```
 
-- Lu : les prims `Mesh` définis (`def`) du fichier, placés par `xformOpOrder`
-  (toutes les opérations, `!invert!`, `!resetXformStack!`), première
-  image si animé, UV en primvars `texCoord2f` (ou `st` / `uv`).
-- Écrit pour un maillage remaillé : points (dans l'espace du maillage),
-  faces, `extent`, UV si `--uv` ; normales, primvars non constants,
-  plis et trous bloqués (`= None`) ; `GeomSubset` désactivés et maillage lié
-  à leur matériau le plus utilisé. Métadonnées de la scène recopiées.
-- Le fichier est **composé** comme le fait USD : sous-calques, références,
-  payloads, variantes sélectionnées, inherits, specializes. Un maillage venu
-  d'une référence peut être remaillé ou recevoir un proxy ; les fichiers
-  référencés ne sont jamais modifiés. Non composés : décalages temporels,
-  relocates, value clips.
-- Sorties binaires : `.usdc` (Crate 0.8.0) et `.usdz` (paquet), environ 2,5 fois
-  plus légères que le texte ; le vérificateur de conformité de Pixar ne leur
-  trouve aucune erreur. Un calque posé sur une scène est `.usda` ou `.usdc`
-  (un `.usdz` devrait contenir la scène).
+- Read: the defined (`def`) `Mesh` prims of the file, placed by `xformOpOrder`
+  (all the operations, `!invert!`, `!resetXformStack!`), first frame if animated,
+  UVs as `texCoord2f` primvars (or `st` / `uv`).
+- Written for a remeshed mesh: points (in mesh space), faces, `extent`, UVs with
+  `--uv`; normals, non-constant primvars, creases and holes blocked (`= None`);
+  `GeomSubset`s deactivated and the mesh bound to their most used material. Scene
+  metadata copied.
+- The file is **composed** the way USD does it: sublayers, references, payloads,
+  selected variants, inherits, specializes. A mesh coming from a reference can be
+  remeshed or get a proxy; referenced files are never modified. Not composed: time
+  offsets, relocates, value clips.
+- Binary outputs: `.usdc` (Crate 0.8.0) and `.usdz` (package), about 2.5 times
+  lighter than text; Pixar's compliance checker finds no error in them. A layer
+  placed over a scene is `.usda` or `.usdc` (a `.usdz` would have to contain the
+  scene).
 
-Proxies USD (`--proxy`) : les maillages visés par `-m` / `--others` sont
-gardés, leur copie remaillée est ajoutée comme proxy (ce que les viewports
-affichent, le rendu garde l'original). Les proxies vont dans un **calque à
-part**, et c'est la **scène qui le référence** (comme en production) : on
-continue d'ouvrir la scène, qui amène ses proxies. Trois passes donnent trois
-calques de proxies, tous référencés par la même scène.
+USD proxies (`--proxy`): the meshes targeted by `-m` / `--others` are kept, their
+remeshed copy is added as a proxy (what viewports show, while the render keeps the
+original). The proxies go in a **separate layer**, and the **scene references it**
+(as in production): you keep opening the scene, which brings its proxies. Three
+passes give three proxy layers, all referenced by the same scene.
 
 ```
-# -o nomme la scène : elle est modifiée sur place
+# -o names the scene: it is modified in place
 InstantMeshes.exe asset.usdc -o asset.usdc --proxy --others 5%
-# un autre nom : une copie de la scène, comme un « Enregistrer sous »
+# another name: a copy of the scene, like a "Save as"
 InstantMeshes.exe asset.usdc -o asset_v2.usdc --proxy -m "Hero=10%" --others 3%
 ```
 
-- Sur place, la **seule modification** de la scène est la référence
-  (`prepend references = @./asset_proxy.usdc@</Asset>` sur la prim racine) :
-  dans un `.usdc` les nouvelles données sont ajoutées à la fin, tous les
-  autres octets restent en place ; dans un `.usda` la référence est écrite
-  dans le texte, le reste intact. Une copie garde le format de la scène
-  (`.usda`, `.usdc` ou `.usd`).
-- Un paquet **`.usdz` reste un paquet** : son calque racine reçoit la
-  référence, le calque de proxies va **dedans** (`asset_proxy.usdc`, à côté
-  du calque racine), ses autres fichiers (sous-calques, textures) sont
-  gardés tels quels. Sur place ou en copie (`-o` un autre `.usdz`) ; le
-  vérificateur de conformité de Pixar ne trouve aucune erreur. Les calques
-  d'un paquet sont lus sur place (`scene.usdz[parts/asset.usdc]`).
-- Le calque de proxies est `<sortie>_proxy`, à côté de la sortie, dans son
-  format (`asset_proxy.usdc`). Il contient les proxies et ce que gagnent les
-  maillages (purpose, `proxyPrim`), et ne charge rien lui-même. Une deuxième
-  passe écrit `asset_proxy2.usdc`, référencé lui aussi.
-- Le proxy reprend le matériau de l'original. Un matériau hors de la prim
-  racine (`/materials`, comme en sort Solaris) passe par un relais,
-  `/World/proxy_materials/<nom>`, qui le **référence** : même réseau, mêmes
-  textures, ses modifications suivies.
+- In place, the **only change** to the scene is the reference
+  (`prepend references = @./asset_proxy.usdc@</Asset>` on the root prim): in a
+  `.usdc` the new data is appended at the end and every other byte stays in place;
+  in a `.usda` the reference is written into the text, the rest untouched. A copy
+  keeps the scene's format (`.usda`, `.usdc` or `.usd`).
+- A **`.usdz` stays a package**: its root layer receives the reference, the proxy
+  layer goes **inside** (`asset_proxy.usdc`, next to the root layer), and its other
+  files (sublayers, textures) are kept as they are. In place or as a copy (`-o`
+  another `.usdz`); Pixar's compliance checker finds no error. The layers of a
+  package are read in place (`scene.usdz[parts/asset.usdc]`).
+- The proxy layer is `<output>_proxy`, next to the output, in its format
+  (`asset_proxy.usdc`). It holds the proxies and what the meshes gain (purpose,
+  `proxyPrim`), and loads nothing itself. A second pass writes `asset_proxy2.usdc`,
+  referenced as well.
+- The proxy takes the original's material. A material outside the root prim
+  (`/materials`, as Solaris writes it) goes through a relay,
+  `/World/proxy_materials/<name>`, that **references** it: same network, same
+  textures, its changes followed.
+- `geo/render` convention: `/Asset/geo/render/Body` gets `/Asset/geo/proxy/Body`,
+  same hierarchy, transforms copied (animation included). Never under the `render`
+  scope, which Blender ignores as a whole when importing proxies.
+- Otherwise: a `<name>_proxy` sibling with the mesh's transform.
+- `proxy` / `guide` meshes get none; a proxy that already exists is an error,
+  detected before any computation (to redo it, remove its reference). A mesh at the
+  root (`/Hero`) gets none: it must be under a root prim (`/World/Hero`).
+  `--dry-run` shows where each proxy will go and the layer that holds them.
+- Blender imports render meshes by default: tick **Proxy** in the USD import
+  options to see the proxies.
 
-- Convention `geo/render` : `/Asset/geo/render/Body` reçoit
-  `/Asset/geo/proxy/Body`, même hiérarchie, transformations recopiées
-  (animation comprise). Jamais sous le scope `render`, que Blender ignore en
-  bloc quand on importe les proxies.
-- Sinon : un frère `<nom>_proxy` avec la transformation du maillage.
-- Les maillages `proxy` / `guide` n'en reçoivent pas ; un proxy qui existe
-  déjà est une erreur, détectée avant tout calcul (pour le refaire, retirer
-  sa référence). Un maillage à la racine (`/Hero`) n'en reçoit pas : il doit
-  être sous une prim racine (`/World/Hero`). `--dry-run` montre où chaque
-  proxy ira et le calque qui les contient.
-- Blender importe les maillages de rendu par défaut : cocher **Proxy** dans les
-  options d'import USD pour voir les proxies.
-
-D'un OBJ à un asset USD avec son proxy, en deux commandes : conversion au
-même nombre de polygones (100 % : remaillé, autant de faces environ) avec de
-nouvelles UV, puis un proxy à 10 % qui reprend ces UV. La première commande
-fusionne tous les objets de l'OBJ en un seul maillage.
+From an OBJ to a USD asset with its proxy, in two commands: a conversion to the
+same polygon count (100%: remeshed, about as many faces) with new UVs, then a 10%
+proxy that takes those UVs. The first command merges all the objects of the OBJ
+into a single mesh.
 
 ```
 InstantMeshes.exe model.obj -o model.usda -f 100% --uv unwrap
 InstantMeshes.exe model.usda -o model.usda --proxy --others 10%
 ```
 
-Instances : en mode par maillage, une géométrie instanciée est **une seule
-entrée** (`--list` : `(instanced x250)`), remaillée **une seule fois**, et
-toutes ses instances montrent le résultat ; l'instanciation est conservée.
-`-m` accepte n'importe laquelle de ses apparitions.
+Instances: in per-mesh mode, an instanced geometry is **a single entry**
+(`--list`: `(instanced x250)`), remeshed **only once**, and all its instances show
+the result; the instancing is kept. `-m` accepts any of its appearances.
 
-- **Alembic** : la géométrie est remplacée sur l'objet source, que toutes les
-  instances (`.instanceSource`) reprennent.
-- **USD, PointInstancer** : le maillage du prototype est remplacé sur place.
-- **USD, prims `instanceable`** : USD ignore toute modification sous une
-  instance ; le nouveau maillage va dans une **classe** (`_IM_...`) dont
-  chaque instance **hérite** (`inherits`), le fichier référencé n'est pas
-  touché. Les instances partagent toujours un seul prototype.
-- **Variantes** : d'autres sélections = d'autres prototypes, listés à part ;
-  à géométrie identique (variantes de matériau), remaillée une fois.
-- `--proxy` : le proxy va dans le prototype, chaque instance l'a.
-- **Instances imbriquées** (USD) : listées, pas remaillées.
-- **Mode fichier entier** (`-f`, `-s`, `-v` sans `-m`) : un seul maillage, donc
-  pas d'instanciation possible. En Alembic, chaque instance est placée et
-  fusionnée ; en USD, les maillages instanciés sont **ignorés** (un
-  avertissement les compte). Pour garder l'instanciation : le mode par
-  maillage.
+- **Alembic**: the geometry is replaced on the source object, which all the
+  instances (`.instanceSource`) pick up.
+- **USD, PointInstancer**: the prototype's mesh is replaced in place.
+- **USD, `instanceable` prims**: USD ignores any change under an instance; the new
+  mesh goes in a **class** (`_IM_...`) that each instance **inherits**
+  (`inherits`), the referenced file is not touched. Instances still share a single
+  prototype.
+- **Variants**: other selections = other prototypes, listed separately; with
+  identical geometry (material variants), remeshed once.
+- `--proxy`: the proxy goes in the prototype, every instance has it.
+- **Nested instances** (USD): listed, not remeshed.
+- **Whole-file mode** (`-f`, `-s`, `-v` without `-m`): a single mesh, so no
+  instancing is possible. In Alembic, each instance is placed and merged; in USD,
+  instanced meshes are **ignored** (a warning counts them). To keep the instancing:
+  per-mesh mode.
 
-Mémoire, en mode par objet : un seul maillage est remaillé à la fois (environ
-800 octets par sommet d'entrée), le pic est donc celui du plus gros objet
-remaillé, pas de la scène. Un Alembic est lu à la demande ; un OBJ est lu une
-seule fois et gardé en mémoire à environ 3 fois sa taille. Les maillages
-remaillés attendent l'écriture finale dans un fichier temporaire à côté de la
-sortie (`.spool.tmp`, supprimé à la fin). Un objet dont l'entrée doit être
-subdivisée avant le remaillage (le plus coûteux) est signalé dans le log.
+Memory, in per-mesh mode: one mesh is remeshed at a time (about 800 bytes per input
+vertex), so the peak is that of the largest remeshed object, not of the scene. An
+Alembic is read on demand; an OBJ is read once and kept in memory at about 3 times
+its size. Remeshed meshes wait for the final write in a temporary file next to the
+output (`.spool.tmp`, deleted at the end). An object whose input has to be
+subdivided before remeshing (the most expensive case) is flagged in the log.
 
-Précision de `-f N%` : environ ±3 % sur des maillages réels, moins précis en
-dessous de quelques centaines de polygones.
+Accuracy of `-f N%`: about ±3% on real meshes, less accurate below a few hundred
+polygons.
 
-**La forme d'abord (`--keep-shape`, désactivé par défaut, car plus lent)** :
-après chaque remaillage, la surface d'origine est comparée au résultat. S'il a perdu des parties (tubes, fils, cadres, panneaux
-plus fins que les arêtes, dont les faces ont fusionné), le maillage est
-refait avec deux fois plus de faces, jusqu'à 5 essais, quitte à dépasser
-l'objectif (le log le dit). Un maillage qui ne garde sa forme qu'avec autant
-de faces qu'il en a (props low-poly, panneaux fins) est **gardé tel quel** et
-listé en fin de passe ; pas de proxy pour lui. Mesuré sur le Kitchen Set de
-Pixar : 842 proxies sur 859 sans partie manquante.
+**Shape first (`--keep-shape`, off by default because it is slower)**: after each
+remesh, the original surface is compared with the result. If it lost parts (tubes,
+wires, frames, panels thinner than the edges, whose faces merged), the mesh is
+redone with twice as many faces, up to 5 tries, even if that overshoots the target
+(the log says so). A mesh that only keeps its shape with as many faces as it has
+(low-poly props, thin panels) is **kept as is** and listed at the end of the pass;
+no proxy for it. Measured on Pixar's Kitchen Set: 842 proxies out of 859 without a
+missing part.
 
-### Interface : Outliner et projets (`.imd`)
+### Interface: Outliner and projects (`.imd`)
 
-- **Menu File** : New, Open (scènes `.abc` `.obj` `.usd*`, projets `.imd`, maillages), Open recent, Save,
-  Save as, Import legacy state, Export mesh, Write scene, Preferences, Quit, avec
-  Ctrl+N / O / S / Maj+S / Q. Un fichier lâché sur la fenêtre s'ouvre aussi.
-- **Damier UV** (Advanced > UV checker) : une texture sur les UV de l'original (s'il en a, sinon
-  l'option est grisée) et du résultat (celles d'Export mesh > UVs), pour comparer le high et le low ;
-  tiling x1 à x16, **Load image...** pour une autre texture, `\` passe de l'un à l'autre.
-- **Vue 3D** : un **clic gauche** sur un maillage le sélectionne dans l'Outliner (qui défile
-  jusqu'à sa ligne) et le montre en orange ; Maj ou Ctrl l'ajoute ou le retire, un clic dans le
-  vide vide la sélection. **F** (ou `.` du pavé numérique) cadre la sélection.
-  **File > Preferences** choisit la navigation, gardée d'une session à l'autre :
+- **File menu**: New, Open (scenes `.abc` `.obj` `.usd*`, `.imd` projects, meshes),
+  Open recent, Save, Save as, Import legacy state, Export mesh, Write scene,
+  Preferences, Quit, with Ctrl+N / O / S / Shift+S / Q. A file dropped on the
+  window opens too.
+- **UV checker** (Advanced > UV checker): a texture on the UVs of the input (greyed
+  out when it has none) and of the result (those of Export mesh > UVs), to compare
+  the high and the low; tiling x1 to x16, **Load image...** for another texture, `\`
+  switches between the two.
+- **3D view**: a **left click** on a mesh selects it in the Outliner (which scrolls
+  to its row) and shows it in orange; Shift or Ctrl adds or removes it, a click in
+  the void clears the selection. **F** (or numpad `.`) frames the selection.
+  **File > Preferences** chooses the navigation, kept from one session to the next:
 
-  | Navigation | Orbite | Panoramique | Zoom |
+  | Navigation | Orbit | Pan | Zoom |
   |---|---|---|---|
-  | Instant Meshes (défaut) | glisser gauche | glisser droit, Maj + glisser gauche | molette |
-  | Maya | Alt + glisser gauche | Alt + glisser milieu | Alt + glisser droit, molette |
-  | Blender | glisser milieu | Maj + glisser milieu | Ctrl + glisser milieu, molette |
-- **Outliner** (à droite) : les maillages de la scène en arborescence. Cases à cocher, sélection,
-  tri, filtre (`Rock`, `*Rock*`, `Props/*`). Double-clic : le maillage s'ouvre seul dans la vue.
-  Par maillage : faces, cible propre (comme `-m`, en orange) ou par défaut (`--others`), état
-  (done, failed, stale). Les réglages Scene valent aussi pour le travail à la main dans la vue :
-  Keep border (qui coche Align to boundaries) et Deterministic à l'extraction, USD proxies à
-  l'écriture de la scène.
-- **Process checked** remaille les maillages cochés en tâche de fond (barre de progression,
-  annulation). **Use viewport result** garde un maillage retouché à la main. Le bandeau en haut
-  de la vue indique ce qu'elle montre : `WHOLE SCENE` (scène entière, tous les maillages fusionnés)
-  ou `MESH: nom (alone)`. Extrait de la scène entière, le résultat est redécoupé par maillage
-  (chaque face va au maillage le plus proche) ; extrait d'un maillage seul, il reste à ce
-  maillage. **Write scene**
-  écrit la scène. **Copy command line** donne la même commande pour la ferme.
-- **Projets `.imd`** (File > Save) : la scène (référencée, pas copiée), les réglages, la cible et
-  l'état de chaque maillage, les résultats déjà calculés et les traits faits à la main. Si la scène
-  a bougé, le projet la cherche à côté de lui puis te la demande ; si elle a changé, les maillages
-  modifiés passent en « stale ».
-- **Ligne de commande** : `--save-imd job.imd` sauve un plan (`-m` / `--others`, avec ou sans
-  `--dry-run`) ; `InstantMeshes.exe job.imd -o scene_retopo.abc` l'exécute (ce qui est déjà fait
-  n'est pas recalculé) ; `--register-imd` (ou File > Open .imd files with Instant Meshes) ouvre les
-  `.imd` d'un double-clic, avec leur icône (pour ton utilisateur, sans droits administrateur).
+  | Instant Meshes (default) | left drag | right drag, Shift + left drag | wheel |
+  | Maya | Alt + left drag | Alt + middle drag | Alt + right drag, wheel |
+  | Blender | middle drag | Shift + middle drag | Ctrl + middle drag, wheel |
+- **Outliner** (right): the scene's meshes as a tree. Checkboxes, selection, sort,
+  filter (`Rock`, `*Rock*`, `Props/*`). Double click: the mesh opens alone in the
+  view. Per mesh: faces, own target (like `-m`, in orange) or default (`--others`),
+  state (done, failed, stale). The Scene settings also apply to hand work in the
+  view: Keep border (which ticks Align to boundaries) and Deterministic at
+  extraction, USD proxies when the scene is written.
+- **Process checked** remeshes the checked meshes in the background (progress bar,
+  cancel). **Use viewport result** keeps a mesh edited by hand. The banner at the
+  top of the view says what it shows: `WHOLE SCENE` (the whole scene, all meshes
+  merged) or `MESH: name (alone)`. Extracted from the whole scene, the result is
+  split back per mesh (each face goes to the nearest mesh); extracted from a single
+  mesh, it stays with that mesh. **Write scene** writes the scene. **Copy command
+  line** gives the same command for the farm.
+- **`.imd` projects** (File > Save): the scene (referenced, not copied), the
+  settings, the target and state of each mesh, the results already computed and the
+  strokes made by hand. If the scene moved, the project looks for it next to
+  itself, then asks you; if it changed, the modified meshes become "stale".
+- **Command line**: `--save-imd job.imd` saves a plan (`-m` / `--others`, with or
+  without `--dry-run`); `InstantMeshes.exe job.imd -o scene_retopo.abc` runs it
+  (what is already done is not recomputed); `--register-imd` (or File > Open .imd
+  files with Instant Meshes) opens `.imd` files on double click, with their icon
+  (for your user, no administrator rights).
 
-### Compiler (Windows)
+### Building (Windows)
 
-Double-cliquer `build_windows.bat` (Visual Studio 2022 requis ; le script
-utilise le CMake 3.x fourni avec Visual Studio, CMake 4 étant incompatible avec
-le GLFW embarqué). Il lance ensuite les tests : `im_tests` (unitaires, dont le
-fuzzing des lecteurs) et `tests/test_cli.py` (ligne de commande, si Python est
-installé). Outils : `build\Release\abc_dump.exe [--verify] fichier.abc`, et
-les scripts Blender de `tests/`.
+Double-click `build_windows.bat` (Visual Studio 2022 required; the script uses the
+CMake 3.x shipped with Visual Studio, as CMake 4 is incompatible with the bundled
+GLFW). It then runs the tests: `im_tests` (unit tests, including fuzzing of the
+readers) and `tests/test_cli.py` (command line, if Python is installed). Tools:
+`build\Release\abc_dump.exe [--verify] file.abc`, and the Blender scripts in
+`tests/`.
 
-### Compiler et lancer (Linux)
+### Building and running (Linux)
 
-**Version précompilée** : `InstantMeshes_<version>_Linux64.tar.gz` dans les
-[releases](https://github.com/MattRM2/instant-meshes/releases). Il faut un Linux
-64 bits avec glibc 2.35 ou plus récent (Rocky / RHEL / Alma 9, Ubuntu 22.04+,
-Debian 12+, Fedora 36+), OpenGL 3.3 et un affichage X11 (XWayland sous Wayland ;
-WSL2 avec WSLg sous Windows). Testé sur Rocky Linux 9 et Ubuntu 22.04.
+**Prebuilt version**: `InstantMeshes_<version>_Linux64.tar.gz` on the
+[releases page](https://github.com/MattRM2/instant-meshes/releases). It needs a
+64-bit Linux with glibc 2.35 or newer (Rocky / RHEL / Alma 9, Ubuntu 22.04+,
+Debian 12+, Fedora 36+), OpenGL 3.3 and an X11 display (XWayland under Wayland;
+WSL2 with WSLg under Windows). Tested on Rocky Linux 9 and Ubuntu 22.04.
 
-La fenêtre de choix de fichier passe par le programme **`zenity`**, à installer.
-Les autres bibliothèques sont présentes sur la plupart des bureaux :
+The file dialog uses the **`zenity`** program, which must be installed. The other
+libraries are present on most desktops:
 
 ```bash
 # Rocky / RHEL / Alma 9
@@ -284,14 +305,14 @@ sudo apt install zenity libgl1 libx11-6 libxrandr2 libxinerama1 libxcursor1 libx
 ```bash
 tar xzf InstantMeshes_2.5.0_Linux64.tar.gz
 cd InstantMeshes_2.5.0_Linux64
-./InstantMeshes                                    # l'interface
+./InstantMeshes                                    # the interface
 ./InstantMeshes scene.abc -o scene_retopo.abc -f 75%
-LIBGL_ALWAYS_SOFTWARE=1 ./InstantMeshes            # si la fenêtre ne s'ouvre pas (OpenGL)
+LIBGL_ALWAYS_SOFTWARE=1 ./InstantMeshes            # if the window does not open (OpenGL)
 ```
 
-**Compiler** : GCC 11 ou plus récent (GCC 14 de `gcc-toolset-14` compris) et
-**CMake 3.x** (CMake 4 est incompatible avec le GLFW embarqué, comme sous
-Windows). Dépendances de compilation :
+**Building**: GCC 11 or newer (including GCC 14 from `gcc-toolset-14`) and
+**CMake 3.x** (CMake 4 is incompatible with the bundled GLFW, as on Windows). Build
+dependencies:
 
 ```bash
 # Rocky / RHEL / Alma 9
@@ -305,71 +326,23 @@ sudo apt install build-essential cmake git python3 \
 ```bash
 git clone --recursive https://github.com/MattRM2/instant-meshes
 cd instant-meshes
-./build_linux.sh            # compile dans build-linux/, puis lance les tests
+./build_linux.sh            # builds into build-linux/, then runs the tests
 ./build_linux.sh package    # + dist/InstantMeshes_<version>_Linux64.tar.gz
 ./build-linux/InstantMeshes
 ```
 
-Le script n'affiche que les erreurs : des milliers d'avertissements viennent
-des bibliothèques embarquées (Eigen) et restent dans `build-linux/build.log`.
-Sous WSL, compiler dans le dossier personnel Linux (`~/`) plutôt que dans
-`/mnt/c` ou `/mnt/e`, bien plus lents. Différences avec Windows : réglages et
-fichiers récents dans `~/.instantmeshes_*`, et l'association des `.imd`
-(`--register-imd`) est réservée à Windows.
+The script only prints errors: thousands of warnings come from the bundled
+libraries (Eigen) and stay in `build-linux/build.log`. Under WSL, build in the Linux
+home folder (`~/`) rather than in `/mnt/c` or `/mnt/e`, which are much slower.
+Differences with Windows: settings and recent files live in `~/.instantmeshes_*`,
+and the `.imd` file association (`--register-imd`) is Windows only.
 
-##### In commercial software
+## Licenses and credits
 
-Since version 10.2, Modo uses the Instant Meshes algorithm to implement its
-automatic retopology feature. An interview discussing this technique and more
-recent projects is available [here](https://www.foundry.com/trends/design-visualisation/mitsuba-renderer-instant-meshes).
-
-## Screenshot
-
-![Instant Meshes 2.5: the Matt Dark interface and the Outliner](docs/cover.png)
-
-## Pre-compiled binaries
-
-The following binaries (Intel, 64 bit) are automatically generated from the latest GitHub revision.
-
-> [Microsoft Windows](https://instant-meshes.s3.eu-central-1.amazonaws.com/Release/instant-meshes-windows.zip)<br/>
-> [Mac OS X](https://instant-meshes.s3.eu-central-1.amazonaws.com/instant-meshes-macos.zip)<br/>
-> [Linux](https://instant-meshes.s3.eu-central-1.amazonaws.com/instant-meshes-linux.zip)
-
-Please also fetch the following dataset ZIP file and extract it so that the
-``datasets`` folder is in the same directory as ``Instant Meshes``, ``Instant Meshes.app``,
-or ``Instant Meshes.exe``.
-
-> [Datasets](https://instant-meshes.s3.eu-central-1.amazonaws.com/instant-meshes-datasets.zip)
-
-Note: On Linux, Instant Meshes relies on the program ``zenity``, which must be installed.
-
-## Compiling
-
-Compiling from scratch requires CMake and a recent version of XCode on Mac,
-Visual Studio 2015 on Windows, and GCC on Linux. 
-
-On MacOS, compiling should be as simple as
-
-    git clone --recursive https://github.com/wjakob/instant-meshes
-    cd instant-meshes
-    cmake .
-    make -j 4
-
-To build on Linux, please install the prerequisites ``libxrandr-dev``,
-``libxinerama-dev``, ``libxcursor-dev``, and ``libxi-dev`` and then use the
-same sequence of commands shown above for MacOS.
-
-On Windows, open the generated file ``InstantMeshes.sln`` after step 3 and proceed building as usual from within Visual Studio.
-
-## Usage
-
-To get started, launch the binary and select a dataset using the "Open mesh" button on the top left (the application must be located in the same directory as the 'datasets' folder, otherwise the panel will be empty).
-
-The standard workflow is to solve for an orientation field (first blue button) and a position field (second blue button) in sequence, after which the 'Export mesh' button becomes active. Many user interface elements display a descriptive message when hovering the mouse cursor above for a second.
-
-A range of additional information about the input mesh, the computed fields,
-and the output mesh can be visualized using the check boxes accessible via the
-'Advanced' panel.
-
-Clicking the left mouse button and dragging rotates the object; right-dragging
-(or shift+left-dragging) translates, and the mouse wheel zooms. The fields can also be manipulated using brush tools that are accessible by clicking the first icon in each 'Tool' row.
+- Instant Meshes: BSD license, see `LICENSE.txt` (© Wenzel Jakob, Daniele Panozzo,
+  Marco Tarini, Olga Sorkine-Hornung).
+- Poppins (interface font): SIL OFL, `resources/fonts/OFL.txt`.
+- xatlas (UV unwrapping): MIT, `ext/xatlas/LICENSE`.
+- Since version 10.2, Modo uses the Instant Meshes algorithm for its automatic
+  retopology
+  ([interview](https://www.foundry.com/trends/design-visualisation/mitsuba-renderer-instant-meshes)).

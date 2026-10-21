@@ -87,6 +87,10 @@ public:
     /// one when 'filename' is empty
     void openFile(const std::string &filename);
 
+    /// The system file dialog ('types': extension, description); empty when
+    /// cancelled. On Linux it runs zenity, and says so when it is missing
+    std::string fileDialog(const std::vector<std::pair<std::string, std::string>> &types, bool save);
+
     bool dropEvent(const std::vector<std::string> &filenames) override;
     /// The window is closing: false keeps it open (unsaved changes)
     bool closeRequested();

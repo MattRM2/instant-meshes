@@ -389,7 +389,7 @@ Viewer::Viewer(bool fullscreen, bool deterministic)
     imagePanel->setLayout(new BoxLayout(Orientation::Horizontal, Alignment::Middle, 0, 6));
     Button *loadImageBtn = new Button(imagePanel, "Load image...", ENTYPO_ICON_PICTURE);
     loadImageBtn->setCallback([&] {
-        const std::string file = nanogui::file_dialog(
+        const std::string file = fileDialog(
             { {"png", "PNG"}, {"jpg", "JPEG"}, {"jpeg", "JPEG"}, {"tga", "Targa"}, {"bmp", "Bitmap"} }, false);
         if (!file.empty())
             loadUVImage(file);
@@ -2361,7 +2361,7 @@ void Viewer::refreshColors() {
 
 void Viewer::saveState(std::string filename) {
     if (filename.empty()) {
-        filename = nanogui::file_dialog({{"ply", "Stanford PLY"}}, true);
+        filename = fileDialog({{"ply", "Stanford PLY"}}, true);
 
         if (filename == "")
             return;
@@ -2482,7 +2482,7 @@ void Viewer::saveState(std::string filename) {
 
 void Viewer::loadState(std::string filename, bool compat) {
     if (filename.empty()) {
-        filename = nanogui::file_dialog({{"ply", "Stanford PLY"}}, false);
+        filename = fileDialog({{"ply", "Stanford PLY"}}, false);
         if (filename == "")
             return;
     }
@@ -3699,7 +3699,7 @@ void Viewer::loadInput(std::string filename, Float creaseAngle, Float scale,
         extension = str_tolower(filename.substr(filename.size()-4));
 
     if (filename.empty()) {
-        filename = nanogui::file_dialog({
+        filename = fileDialog({
             {"obj", "Wavefront OBJ"},
             {"ply", "Stanford PLY"},
             {"abc", "Alembic"},
@@ -4646,6 +4646,68 @@ void Viewer::showPreferences() {
     win->requestFocus();
 }
 
+#if defined(_WIN32) || defined(__APPLE__)
+std::string Viewer::fileDialog(const std::vector<std::pair<std::string, std::string>> &types, bool save) {
+    return nanogui::file_dialog(types, save);
+}
+#else
+/* Linux: nanogui's zenity call returns garbage when zenity is missing or the
+   dialog is cancelled (unfilled buffer), so the dialog is run here */
+static std::string shell_quote(const std::string &s) {
+    std::string quoted = "'";
+    for (char c : s) {
+        if (c == '\'')
+            quoted += "'\\''";
+        else
+            quoted += c;
+    }
+    return quoted + "'";
+}
+
+std::string Viewer::fileDialog(const std::vector<std::pair<std::string, std::string>> &types, bool save) {
+    const char *zenity = "/usr/bin/zenity";
+    if (access(zenity, X_OK) != 0) {
+        new MessageDialog(this, MessageDialog::Type::Warning, "File dialog",
+                          "The file dialog needs zenity, which is not installed.\n"
+                          "Install it (Rocky / RHEL: sudo dnf install zenity),\n"
+                          "or pass the file on the command line.");
+        return std::string();
+    }
+    /* each extension in lower and upper case: Linux names are case sensitive */
+    auto patterns = [](const std::string &ext) {
+        std::string upper = ext;
+        for (char &c : upper)
+            c = (char) toupper((unsigned char) c);
+        return "*." + ext + " *." + upper;
+    };
+    std::string cmd = std::string(zenity) + " --file-selection";
+    if (save)
+        cmd += " --save --confirm-overwrite";
+    if (!save && types.size() > 1) {
+        std::string all = "Supported files |";
+        for (const auto &t : types)
+            all += " " + patterns(t.first);
+        cmd += " --file-filter=" + shell_quote(all);
+    }
+    for (const auto &t : types)
+        cmd += " --file-filter=" + shell_quote(t.second + " (*." + t.first + ") | " + patterns(t.first));
+    cmd += " 2>/dev/null";
+
+    FILE *out = popen(cmd.c_str(), "r");
+    if (!out)
+        return std::string();
+    std::string result;
+    char buffer[4096];
+    while (fgets(buffer, sizeof buffer, out))
+        result += buffer;
+    if (pclose(out) != 0)
+        return std::string(); /* cancelled */
+    while (!result.empty() && (result.back() == '\n' || result.back() == '\r'))
+        result.pop_back();
+    return result;
+}
+#endif
+
 std::vector<std::string> Viewer::recentFiles() const {
     std::vector<std::string> files;
     std::ifstream in(recent_path());
@@ -4674,7 +4736,7 @@ void Viewer::openFile(const std::string &name) {
         return;
     std::string filename = name;
     if (filename.empty()) {
-        filename = nanogui::file_dialog({
+        filename = fileDialog({
             {"imd", "Instant Meshes project"},
             {"abc", "Alembic"},
             {"obj", "Wavefront OBJ"},
@@ -4749,7 +4811,7 @@ void Viewer::openProject(const std::string &imd, const std::string &source) {
         dlg->setCallback([this, imd](int result) {
             if (result != 0)
                 return;
-            const std::string file = nanogui::file_dialog({ {"abc", "Alembic"}, {"obj", "Wavefront OBJ"},
+            const std::string file = fileDialog({ {"abc", "Alembic"}, {"obj", "Wavefront OBJ"},
                 {"usd", "USD"}, {"usda", "USD (text)"}, {"usdc", "USD (binary)"}, {"usdz", "USD (package)"} },
                 false);
             if (!file.empty())
@@ -4828,7 +4890,7 @@ void Viewer::saveProject(bool as) {
     }
     std::string file = mProjectFile;
     if (as || file.empty()) {
-        file = nanogui::file_dialog({ {"imd", "Instant Meshes project"} }, true);
+        file = fileDialog({ {"imd", "Instant Meshes project"} }, true);
         if (file.empty())
             return;
         if (lower_extension(file) != ".imd")
@@ -4857,7 +4919,7 @@ void Viewer::exportMesh() {
     if (mF_extracted.size() == 0)
         return;
     try {
-        std::string filename = nanogui::file_dialog({
+        std::string filename = fileDialog({
             {"obj", "Wavefront OBJ"},
             {"ply", "Stanford PLY"},
             {"abc", "Alembic"},
@@ -4905,7 +4967,7 @@ void Viewer::writeScene() {
         types = { {ext == ".usda" ? "usda" : ext == ".usd" ? "usd" : "usdc", "USD scene"} };
     else
         types = { {"usda", "USD layer (text)"}, {"usdc", "USD layer (binary)"} };
-    std::string file = nanogui::file_dialog(types, true);
+    std::string file = fileDialog(types, true);
     if (file.empty())
         return;
     if (lower_extension(file).empty())

@@ -23,6 +23,7 @@
 #include <set>
 #include <unordered_map>
 #include <cstdio>
+#include <cfloat>
 
 namespace usd {
 
